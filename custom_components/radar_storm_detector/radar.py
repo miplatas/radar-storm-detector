@@ -380,6 +380,8 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
     dist_mean_vals = []
     dist_max_vals  = []
     bearing_vals   = []
+    last_radar_url = None
+    last_radar_time = None
 
     for i, f in enumerate(selected):
         url = f"{host}{f['path']}/256/{zoom}/{tile_x}/{tile_y}/8/1_1.png"
@@ -389,6 +391,8 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
         if stat is None:
             continue
 
+        last_radar_url = url
+        last_radar_time = f["time"]
         rain_vals.append(stat["rain"] + stat["heavy"])
         hail_vals.append(stat["hail"])
         heavy_vals.append(stat["heavy"])
@@ -412,7 +416,7 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
             "bearing_max":  stat["bearing_max"],
         })
 
-    if not results:
+    if not results or last_radar_url is None or last_radar_time is None:
         log.warning("No results were obtained from any frame")
         return None
 
@@ -425,10 +429,16 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
     frames_per_hour = 3600.0 / frame_interval_seconds if frame_interval_seconds > 0 else 0.0
 
     # Approach velocity: km/hour on dist_mean (negative = approaching)
-    valid_dm = [(i, v) for i, v in enumerate(dist_mean_vals) if v >= 0]
-    if len(valid_dm) >= 2:
-        vel_km_per_frame = (valid_dm[-1][1] - valid_dm[0][1]) / (valid_dm[-1][0] - valid_dm[0][0])
-        approach_vel = vel_km_per_frame * frames_per_hour
+    valid_dm = [
+        (frame["timestamp"], distance)
+        for frame, distance in zip(results, dist_mean_vals)
+        if distance >= 0
+    ]
+    if len(valid_dm) >= 2 and valid_dm[-1][0] > valid_dm[0][0]:
+        approach_vel = (
+            (valid_dm[-1][1] - valid_dm[0][1])
+            * 3600.0 / (valid_dm[-1][0] - valid_dm[0][0])
+        )
     else:
         approach_vel = 0.0
 
@@ -449,12 +459,16 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
         rain_threshold, hail_threshold, dist_threshold
     )
 
-    last_frame      = selected[-1]
-    last_radar_url  = f"{host}{last_frame['path']}/256/{zoom}/{tile_x}/{tile_y}/8/1_1.png"
-    last_radar_time = last_frame["time"]
+    analysis_time = int(time.time())
+    eta_minutes = None
+    if dist_now == 0:
+        eta_minutes = 0.0
+    elif dist_now > 0 and approach_vel < 0:
+        elapsed_minutes = max(0, analysis_time - last_radar_time) / 60.0
+        eta_minutes = round(max(0.0, dist_now / -approach_vel * 60 - elapsed_minutes), 2)
 
     payload = {
-        "timestamp":       int(time.time()),
+        "timestamp":       analysis_time,
         "location":        {"lat": lat, "lon": lon},
         "alert":           alert_level,
         "alert_msg":       alert_msg,
@@ -473,7 +487,8 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
             "dist_mean":    round(dist_now, 2) if dist_now >= 0 else -1,
             "bearing_mean": round(bearing_now, 1) if bearing_now is not None else None,
             "dist_max":     round(dist_max_now, 2) if dist_max_now >= 0 else -1,
-            "approach_vel": round(approach_vel, 3),
+            "approach_vel": round(approach_vel, 2),
+            "eta_minutes":  eta_minutes,
             "core_growth":  round(core_growth, 3),
             "approaching":  (dist_now >= 0 and dist_now < dist_threshold),
         },

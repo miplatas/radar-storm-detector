@@ -39,6 +39,7 @@ async def async_setup_entry(
         RainViewerDbzMaxSensor(coordinator, entry),
         RainViewerMovementVxSensor(coordinator, entry),
         RainViewerMovementVySensor(coordinator, entry),
+        RainViewerStormEtaSensor(coordinator, entry),
         RainViewerLastRadarUrlSensor(coordinator, entry),
         RainViewerLastRadarTimeSensor(coordinator, entry),
     ]
@@ -250,6 +251,7 @@ class RainViewerMovementVxSensor(RainViewerBaseSensor):
         super().__init__(coordinator, entry, "vx", "Storm Approach Velocity",
                          "mdi:arrow-collapse-down", "km/h")
         self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_suggested_display_precision = 2
 
     @property
     def native_value(self):
@@ -268,6 +270,20 @@ class RainViewerMovementVySensor(RainViewerBaseSensor):
     def native_value(self):
         val = self._data().get("proximity", {}).get("bearing_mean")
         return round(val, 1) if val is not None else None
+
+
+class RainViewerStormEtaSensor(RainViewerBaseSensor):
+    """Estimated minutes until representative precipitation reaches home."""
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, "storm_eta", "Storm ETA",
+                         "mdi:timer-sand", "min")
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_suggested_display_precision = 2
+
+    @property
+    def native_value(self):
+        return self._data().get("proximity", {}).get("eta_minutes")
 
 
 class RainViewerLastRadarUrlSensor(RainViewerBaseSensor):
@@ -356,4 +372,3 @@ class RainViewerLastRadarTimeSensor(RainViewerBaseSensor):
             }
         except Exception:
             return {"unix_timestamp": ts}
-

@@ -126,10 +126,19 @@ The radar data is checked every 600 seconds. This interval is fixed and is not c
 | `sensor.radar_storm_detector_storm_distance` | Mean distance to nearest precipitation (km) | km | `bearing`, `dist_max`, `approach_vel`, `core_growth`, `approaching` |
 | `sensor.radar_storm_detector_dbz_mean` | Mean dBZ of the latest frame | dBZ | — |
 | `sensor.radar_storm_detector_dbz_max` | Max dBZ of the latest frame | dBZ | — |
-| `sensor.radar_storm_detector_storm_approach_velocity` | Radial velocity toward home (km/h; negative = approaching) | km/h | — |
+| `sensor.radar_storm_detector_storm_approach_velocity` | Radial velocity toward home (km/h; negative = approaching), rounded to two decimal places | km/h | — |
 | `sensor.radar_storm_detector_storm_bearing` | Compass bearing to nearest storm (0 = N, 90 = E, 180 = S, 270 = W) | ° | — |
+| `sensor.radar_storm_detector_storm_eta` | Estimated time until representative precipitation reaches home | min | — |
 | `sensor.radar_storm_detector_last_radar_image_url` | Last Radar Storm Detector frame ID (for example `c9c58489641f`) | — | `frame_id`, `url`, `image_url` |
 | `sensor.radar_storm_detector_last_radar_time` | Timestamp of the last radar frame (localized) | — | — |
+
+The ETA extrapolates the current distance at the estimated radial approach velocity,
+accounting for the age of the latest radar frame. It updates with each analysis and
+is unknown when precipitation is absent, stationary, moving away, or there are too
+few valid frames to estimate its speed. A value of zero means precipitation is
+already detected at home or the extrapolated arrival time has passed. This is a
+rough estimate, not a forecast: the nearest precipitation can change between
+frames, and the calculation does not track a storm cell or predict its trajectory.
 
 ### Cameras (`camera.*`)
 
@@ -179,6 +188,7 @@ Proximity circles legend on the animated GIF:
     "dist_max": 18.0,
     "bearing_mean": 75.3,
     "approach_vel": -1.2,
+    "eta_minutes": 1125.0,
     "core_growth": 0.4,
     "approaching": true
   },
