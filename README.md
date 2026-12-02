@@ -1,11 +1,15 @@
 # 🌧 Radar Storm Detector — Home Assistant Integration
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/miplatas/time-spent-pie-card?display_name=tag)](https://github.com/miplatas/time-spent-pie-card/releases)
-[![GitHub last commit](https://img.shields.io/github/last-commit/miplatas/time-spent-pie-card)](https://github.com/miplatas/time-spent-pie-card/commits/main)
+[![GitHub release (latest by date)](https://img.shields.io/github/v/release/miplatas/radar-storm-detector?display_name=tag)](https://github.com/miplatas/radar-storm-detector/releases)
+[![GitHub last commit](https://img.shields.io/github/last-commit/miplatas/radar-storm-detector)](https://github.com/miplatas/radar-storm-detector/commits/main)
 [![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/miplatas)
 
-A Home Assistant integration that detects storm conditions using **RainViewer** radar images and automatically publishes data to **MQTT**.
+A Home Assistant integration that detects storm conditions using **RainViewer** radar images and automatically publishes warnings and heuristic metrics to **MQTT**.
+
+<p align="center">
+  <img src="images/radar_data_final.jpg" alt="Preview">
+</p>
 
 ---
 
