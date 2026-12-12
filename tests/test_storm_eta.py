@@ -106,6 +106,52 @@ class StormEtaTests(unittest.TestCase):
         proximity = self.analyze([100, 700], [frame_stats(10), frame_stats(5)], now=650)
         self.assertEqual(proximity["eta_minutes"], 10.0)
 
+    def test_approaching_requires_negative_velocity_and_threshold_distance(self):
+        with (
+            patch.object(radar.requests, "get", return_value=RadarResponse([100, 700])),
+            patch.object(radar, "load_image", return_value=object()),
+            patch.object(radar, "analyze_frame", side_effect=[
+                frame_stats(10),
+                frame_stats(5),
+            ]),
+            patch.object(radar, "_km_per_pixel", return_value=1.0),
+            patch.object(radar.time, "time", return_value=700),
+        ):
+            payload, _ = radar.run_analysis(
+                0, 0, 1, 0, 0, 1, 0.005, 0.001, 30
+            )
+        self.assertTrue(payload["proximity"]["approaching"])
+
+        with (
+            patch.object(radar.requests, "get", return_value=RadarResponse([100, 700])),
+            patch.object(radar, "load_image", return_value=object()),
+            patch.object(radar, "analyze_frame", side_effect=[
+                frame_stats(5),
+                frame_stats(10),
+            ]),
+            patch.object(radar, "_km_per_pixel", return_value=1.0),
+            patch.object(radar.time, "time", return_value=700),
+        ):
+            payload, _ = radar.run_analysis(
+                0, 0, 1, 0, 0, 1, 0.005, 0.001, 30
+            )
+        self.assertFalse(payload["proximity"]["approaching"])
+
+    def test_current_rain_preserves_threshold_precision(self):
+        stats = frame_stats(-1)
+        stats["rain"] = 328 / (256 * 256)
+        with (
+            patch.object(radar.requests, "get", return_value=RadarResponse([700])),
+            patch.object(radar, "load_image", return_value=object()),
+            patch.object(radar, "analyze_frame", return_value=stats),
+            patch.object(radar, "_km_per_pixel", return_value=1.0),
+            patch.object(radar.time, "time", return_value=700),
+        ):
+            payload, _ = radar.run_analysis(
+                0, 0, 1, 0, 0, 1, 0.005, 0.001, 30
+            )
+        self.assertGreater(payload["current"]["rain"], 0.005)
+
     def test_sensor_is_registered_and_reads_eta(self):
         class CoordinatorEntity:
             def __init__(self, coordinator):
@@ -152,6 +198,60 @@ class StormEtaTests(unittest.TestCase):
             self.assertEqual(eta_sensor._attr_native_unit_of_measurement, "min")
             coordinator.data = {"proximity": {"eta_minutes": None}}
             self.assertIsNone(eta_sensor.native_value)
+
+    def test_binary_sensors_use_configured_thresholds(self):
+        class CoordinatorEntity:
+            def __init__(self, coordinator):
+                self.coordinator = coordinator
+
+        modules = {}
+        for name in (
+            "homeassistant",
+            "homeassistant.components",
+            "homeassistant.components.binary_sensor",
+            "homeassistant.config_entries",
+            "homeassistant.core",
+            "homeassistant.helpers",
+            "homeassistant.helpers.entity_platform",
+            "homeassistant.helpers.update_coordinator",
+            f"{PACKAGE}.coordinator",
+        ):
+            modules[name] = types.ModuleType(name)
+        modules[PACKAGE] = package
+        modules["homeassistant.components.binary_sensor"].BinarySensorEntity = type(
+            "BinarySensorEntity", (), {}
+        )
+        modules["homeassistant.components.binary_sensor"].BinarySensorDeviceClass = (
+            types.SimpleNamespace(MOISTURE="moisture", SAFETY="safety")
+        )
+        modules["homeassistant.config_entries"].ConfigEntry = object
+        modules["homeassistant.core"].HomeAssistant = object
+        modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = object
+        modules["homeassistant.helpers.update_coordinator"].CoordinatorEntity = CoordinatorEntity
+        modules[f"{PACKAGE}.coordinator"].RainViewerCoordinator = object
+
+        binary_spec = importlib.util.spec_from_file_location(
+            f"{PACKAGE}.binary_sensor", INTEGRATION / "binary_sensor.py"
+        )
+        binary_sensor = importlib.util.module_from_spec(binary_spec)
+        with patch.dict(sys.modules, modules):
+            binary_spec.loader.exec_module(binary_sensor)
+            entry = types.SimpleNamespace(
+                entry_id="test",
+                data={"rain_threshold": 0.02, "hail_threshold": 0.005},
+                options={},
+            )
+            coordinator = types.SimpleNamespace(
+                data={"current": {"rain": 0.015, "hail": 0.004}}
+            )
+            rain = binary_sensor.RainViewerRainBinarySensor(coordinator, entry)
+            hail = binary_sensor.RainViewerHailBinarySensor(coordinator, entry)
+            self.assertFalse(rain.is_on)
+            self.assertFalse(hail.is_on)
+
+            coordinator.data = {"current": {"rain": 0.025, "hail": 0.006}}
+            self.assertTrue(rain.is_on)
+            self.assertTrue(hail.is_on)
 
 
 if __name__ == "__main__":

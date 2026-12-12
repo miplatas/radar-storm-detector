@@ -12,7 +12,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    CONF_RAIN_THRESHOLD,
+    CONF_HAIL_THRESHOLD,
+    DEFAULT_RAIN_THRESHOLD,
+    DEFAULT_HAIL_THRESHOLD,
+)
 from .coordinator import RainViewerCoordinator
 
 log = logging.getLogger(__name__)
@@ -45,6 +51,13 @@ class RainViewerBaseBinary(CoordinatorEntity, BinarySensorEntity):
         self._attr_device_class = device_class
         self._entry = entry
 
+    def _threshold(self, key, default):
+        config = {**self._entry.data, **self._entry.options}
+        try:
+            return float(config.get(key, default))
+        except (TypeError, ValueError):
+            return default
+
     @property
     def device_info(self):
         return {
@@ -68,8 +81,11 @@ class RainViewerRainBinarySensor(RainViewerBaseBinary):
 
     @property
     def is_on(self):
-        alert = self._data().get("alert", "none")
-        return alert in ("watch", "warning", "emergency")
+        rain = self._data().get("current", {}).get("rain", 0)
+        return rain > self._threshold(
+            CONF_RAIN_THRESHOLD,
+            DEFAULT_RAIN_THRESHOLD,
+        )
 
 
 class RainViewerHailBinarySensor(RainViewerBaseBinary):
@@ -82,7 +98,10 @@ class RainViewerHailBinarySensor(RainViewerBaseBinary):
     @property
     def is_on(self):
         hail = self._data().get("current", {}).get("hail", 0)
-        return hail > 0.001
+        return hail > self._threshold(
+            CONF_HAIL_THRESHOLD,
+            DEFAULT_HAIL_THRESHOLD,
+        )
 
     @property
     def extra_state_attributes(self):

@@ -69,7 +69,16 @@ class RainViewerCoordinator(DataUpdateCoordinator):
         if self._mqtt_client is not None:
             return
 
-        client = mqtt.Client(client_id="ha-radar-storm-detector", clean_session=True)
+        try:
+            client = mqtt.Client(
+                mqtt.CallbackAPIVersion.VERSION1,
+                client_id="ha-radar-storm-detector",
+            )
+        except AttributeError:
+            client = mqtt.Client(
+                client_id="ha-radar-storm-detector",
+                clean_session=True,
+            )
         if self.mqtt_user:
             client.username_pw_set(self.mqtt_user, self.mqtt_pass)
 

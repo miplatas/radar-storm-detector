@@ -475,9 +475,9 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
         "last_radar_url":  last_radar_url,
         "last_radar_time": last_radar_time,
         "current": {
-            "rain":  round(rain_now,  5),
-            "hail":  round(hail_now,  5),
-            "heavy": round(heavy_now, 5),
+            "rain":  rain_now,
+            "hail":  hail_now,
+            "heavy": heavy_now,
         },
         "trend": {
             "rain":  round(rain_trend, 5),
@@ -490,7 +490,11 @@ def run_analysis(lat, lon, zoom, tile_x, tile_y, history_hours,
             "approach_vel": round(approach_vel, 2),
             "eta_minutes":  eta_minutes,
             "core_growth":  round(core_growth, 3),
-            "approaching":  (dist_now >= 0 and dist_now < dist_threshold),
+            "approaching":  (
+                dist_now >= 0
+                and dist_now < dist_threshold
+                and approach_vel < 0
+            ),
         },
         "frames": results,
     }
